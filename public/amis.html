@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PAMRA · AMIS</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .price-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--slate-100); font-size: 13px; align-items: center; }
+    .price-row .commodity { font-weight: 600; }
+    .price-row .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .change-up { color: var(--green-700); }
+    .change-down { color: var(--red); }
+    select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--slate-200); font-size: 13px; background: white; }
+    #price-chart { width: 100%; height: 280px; background: var(--slate-50); border-radius: 6px; padding: 12px; }
+    .leaderboard-row { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--slate-100); }
+    .leaderboard-row .rank { font-weight: 700; color: var(--slate-400); }
+    .leaderboard-row.best .rank { color: var(--green-700); }
+    .leaderboard-row.worst .rank { color: var(--red); }
+  </style>
+</head>
+<body>
+  <div id="pamra-header-slot"></div>
+  <main class="page">
+    <h1>AMIS — Agricultural Market Information</h1>
+    <p class="subtitle">Daily commodity prices, 30-day trends, arrivals, and market-by-market price leaderboards. Published openly for farmers and traders.</p>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <h2 data-help="30-day price trend for the selected market and commodity. Shaded area shows daily min-max range; line shows modal (most frequent) price.">Price chart · 30 days</h2>
+        <div>
+          <select id="market-sel" data-help="Pick a market to chart its prices over the last 30 days."></select>
+          <select id="commodity-sel" data-help="Pick a commodity to chart in the selected market."></select>
+        </div>
+      </div>
+      <div class="card-body">
+        <canvas id="price-chart"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h2 data-help="Snapshot of today's modal price for every (market, commodity) pair. Sorted by largest absolute change — biggest movers first.">Today's prices · all markets</h2><span class="hint">PKR/kg modal</span></div>
+        <div style="max-height: 480px; overflow-y: auto;">
+          <div class="price-row" style="background:var(--slate-50);font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--slate-500);font-weight:600">
+            <div>Commodity</div><div>Market</div><div>Modal</div><div>Δ</div><div>Arrivals</div>
+          </div>
+          <div id="today-prices"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 data-help="Which market has the best/worst price for the selected commodity today. Helps farmers and traders pick the right mandi.">Price leaderboard</h2><select id="leader-sel" data-help="Pick a commodity to see its price ranking across all PAMRA markets."></select></div>
+        <div id="leaderboard"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    (async () => {
+      const me = await PAMRA.requireAuth();
+      if (!me) return;
+      PAMRA.renderHeader('amis');
+
+      const [markets, commodities, today] = await Promise.all([
+        PAMRA.api('/api/markets'),
+        PAMRA.api('/api/amis/commodities'),
+        PAMRA.api('/api/amis/today')
+      ]);
+
+      // Selectors
+      const mSel = document.getElementById('market-sel');
+      const cSel = document.getElementById('commodity-sel');
+      const ldrSel = document.getElementById('leader-sel');
+      markets.forEach(m => mSel.insertAdjacentHTML('beforeend', `<option value="${m.id}">${m.name}</option>`));
+      commodities.forEach(c => {
+        cSel.insertAdjacentHTML('beforeend', `<option value="${c}">${c}</option>`);
+        ldrSel.insertAdjacentHTML('beforeend', `<option value="${c}">${c}</option>`);
+      });
+
+      // Today's prices
+      const sorted = [...today].sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct));
+      document.getElementById('today-prices').innerHTML = sorted.slice(0, 60).map(r => `
+        <div class="price-row">
+          <div class="commodity">${r.commodity}</div>
+          <div style="color:var(--slate-500)">${r.market_name}</div>
+          <div class="num">Rs ${r.modal_pkr}</div>
+          <div class="num ${r.change_pct >= 0 ? 'change-up' : 'change-down'}">${r.change_pct >= 0 ? '▲' : '▼'} ${Math.abs(r.change_pct).toFixed(1)}%</div>
+          <div class="num" style="color:var(--slate-500);font-size:11px">${(r.arrivals_kg / 1000).toFixed(0)}t</div>
+        </div>
+      `).join('');
+
+      // Chart
+      async function drawChart() {
+        const data = await PAMRA.api(`/api/amis/history?market=${mSel.value}&commodity=${cSel.value}`);
+        renderCanvasChart(document.getElementById('price-chart'), data);
+      }
+      mSel.addEventListener('change', drawChart);
+      cSel.addEventListener('change', drawChart);
+      drawChart();
+
+      // Leaderboard
+      async function drawLeaderboard() {
+        const data = await PAMRA.api('/api/amis/leaderboard?commodity=' + ldrSel.value);
+        const el = document.getElementById('leaderboard');
+        el.innerHTML = data.map((m, i) => {
+          const cls = i === 0 ? 'best' : i === data.length - 1 ? 'worst' : '';
+          return `<div class="leaderboard-row ${cls}"><div class="rank">#${i + 1}</div><div>${m.market_name}</div><div style="font-weight:600">Rs ${m.modal_pkr}</div></div>`;
+        }).join('');
+      }
+      ldrSel.addEventListener('change', drawLeaderboard);
+      drawLeaderboard();
+    })();
+
+    // Tiny canvas line+area chart (no external lib)
+    function renderCanvasChart(canvas, points) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const pad = { l: 50, r: 16, t: 16, b: 24 };
+      const w = rect.width - pad.l - pad.r;
+      const h = rect.height - pad.t - pad.b;
+      const min = Math.min(...points.map(p => p.min));
+      const max = Math.max(...points.map(p => p.max));
+      const xy = (i, v) => [pad.l + (i / (points.length - 1)) * w, pad.t + h - ((v - min) / (max - min || 1)) * h];
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.t + (h * i / 4);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + w, y); ctx.stroke();
+        ctx.fillText(`Rs ${(max - ((max - min) * i / 4)).toFixed(0)}`, 6, y + 3);
+      }
+
+      // Area fill (min-max range)
+      ctx.fillStyle = 'rgba(46, 161, 85, 0.12)';
+      ctx.beginPath();
+      points.forEach((p, i) => { const [x, y] = xy(i, p.max); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+      for (let i = points.length - 1; i >= 0; i--) { const [x, y] = xy(i, points[i].min); ctx.lineTo(x, y); }
+      ctx.closePath(); ctx.fill();
+
+      // Modal line
+      ctx.strokeStyle = '#186b34';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((p, i) => { const [x, y] = xy(i, p.modal); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+      ctx.stroke();
+
+      // Dots on last few
+      ctx.fillStyle = '#186b34';
+      const last = points[points.length - 1];
+      const [lx, ly] = xy(points.length - 1, last.modal);
+      ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '11px -apple-system, sans-serif';
+      ctx.fillText(`Rs ${last.modal}`, lx - 30, ly - 10);
+
+      // X axis date labels (first/middle/last)
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px -apple-system, sans-serif';
+      const labels = [points[0].date, points[Math.floor(points.length / 2)].date, points[points.length - 1].date];
+      labels.forEach((d, i) => {
+        const x = pad.l + (i / 2) * w;
+        ctx.fillText(d.slice(5), x - 14, rect.height - 6);
+      });
+    }
+  </script>
+</body>
+</html>

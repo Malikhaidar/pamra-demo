@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Services · PAMRA</title>
+  <link rel="stylesheet" href="/public.css" />
+  <style>
+    .service-section { padding: 36px 0; border-bottom: 1px solid var(--slate-100); }
+    .service-section:last-child { border-bottom: none; }
+    .service-section .lead-row { display: grid; grid-template-columns: 80px 1fr; gap: 24px; align-items: start; margin-bottom: 20px; }
+    .service-section .big-icon { width: 64px; height: 64px; border-radius: 12px; background: var(--green-bg); color: var(--pk-green); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+    .step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 16px; }
+    .step { background: var(--slate-50); padding: 18px; border-radius: 8px; border-top: 3px solid var(--gold); }
+    .step .n { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: 1px; }
+    .step h4 { margin: 4px 0 8px; font-size: 15px; }
+    .step p { font-size: 13px; color: var(--slate-500); margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="site-header-slot"></div>
+
+  <section class="page-hero">
+    <div class="container">
+      <div class="breadcrumb"><a href="/">Home</a> · Services</div>
+      <h1 data-i18n="hero_services">Services</h1>
+      <p class="lead" data-i18n="hero_services_l">PAMRA provides regulatory, operational, and digital services to farmers, traders, market committees, and government policymakers.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+
+      <!-- For farmers -->
+      <div class="service-section">
+        <div class="lead-row">
+          <div class="big-icon">F</div>
+          <div>
+            <h2 style="margin:0 0 6px;color:var(--pk-green)">For Farmers</h2>
+            <p style="color:var(--slate-700);font-size:15px;margin:0">Protecting cultivators from undervaluation through transparent price discovery and fair auction practices.</p>
+          </div>
+        </div>
+        <ul style="color:var(--slate-700);line-height:1.8;font-size:14px;margin-top:8px">
+          <li><strong>Daily commodity prices</strong> published openly on <a href="/prices">prices.pamra.punjab.gov.pk</a> — 30-day trends, modal/min/max per commodity per market.</li>
+          <li><strong>Transparent auctions</strong> with live streaming to PAMRA HQ control room; reduce middleman manipulation.</li>
+          <li><strong>Direct mandi access</strong> — registered farmers can transport produce to any PAMRA mandi without intermediary fees.</li>
+          <li><strong>Grievance redressal</strong> via WhatsApp helpline and online complaint portal.</li>
+        </ul>
+      </div>
+
+      <!-- For traders -->
+      <div class="service-section">
+        <div class="lead-row">
+          <div class="big-icon">T</div>
+          <div>
+            <h2 style="margin:0 0 6px;color:var(--pk-green)">For Traders</h2>
+            <p style="color:var(--slate-700);font-size:15px;margin:0">CNIC-based registration, vehicle linking, and a digital trail of every transaction.</p>
+          </div>
+        </div>
+        <ul style="color:var(--slate-700);line-height:1.8;font-size:14px;margin-top:8px">
+          <li><strong>One-time online registration</strong> with CNIC verification via NADRA.</li>
+          <li><strong>Vehicle/RFID linking</strong> — registered trucks pass through gate ANPR in seconds.</li>
+          <li><strong>Personal auction history</strong> accessible 24/7 via OTP login.</li>
+          <li><strong>License compliance tracking</strong> with automatic renewal reminders.</li>
+        </ul>
+        <a href="/login" class="btn-green" style="margin-top:14px;display:inline-block">Sign in as trader →</a>
+      </div>
+
+      <!-- For committees -->
+      <div class="service-section">
+        <div class="lead-row">
+          <div class="big-icon">C</div>
+          <div>
+            <h2 style="margin:0 0 6px;color:var(--pk-green)">For Market Committees</h2>
+            <p style="color:var(--slate-700);font-size:15px;margin:0">Tools for committee secretaries, cashiers, and inspectors to run mandi operations day-to-day.</p>
+          </div>
+        </div>
+        <ul style="color:var(--slate-700);line-height:1.8;font-size:14px;margin-top:8px">
+          <li><strong>MCMIS</strong> — staff attendance, finance, infrastructure issue tracking.</li>
+          <li><strong>Revenue reporting</strong> — automatic monthly digests to PAMRA HQ.</li>
+          <li><strong>Inspector field app</strong> for on-the-spot auction recording.</li>
+          <li><strong>Training resources</strong> for digital adoption and AI gate operation.</li>
+        </ul>
+      </div>
+
+      <!-- Platform -->
+      <div class="service-section" id="platform">
+        <div class="lead-row">
+          <div class="big-icon" style="background:var(--gold-light);color:var(--gold)">★</div>
+          <div>
+            <h2 style="margin:0 0 6px;color:var(--pk-green)">Unified Market Intelligence Platform</h2>
+            <p style="color:var(--slate-700);font-size:15px;margin:0">The digital backbone connecting every PAMRA system, every market, every transaction.</p>
+          </div>
+        </div>
+        <p style="color:var(--slate-700);font-size:14px">The Platform unifies <strong>MCMIS</strong>, <strong>AMIS</strong>, and the <strong>Mandi Auction App</strong> into one source of truth. Every incoming record is verified by a four-layer authenticity engine before being published.</p>
+        <div class="step-grid">
+          <div class="step">
+            <div class="n">LAYER 1</div>
+            <h4>Cross-source validation</h4>
+            <p>Records that disagree across MCMIS, AMIS, and Mandi App are flagged for review.</p>
+          </div>
+          <div class="step">
+            <div class="n">LAYER 2</div>
+            <h4>Statistical anomaly</h4>
+            <p>Prices and volumes outside the rolling 30-day distribution are caught automatically.</p>
+          </div>
+          <div class="step">
+            <div class="n">LAYER 3</div>
+            <h4>Geo + staff</h4>
+            <p>GPS must lie inside the market geofence; staff must be on the day's roster.</p>
+          </div>
+          <div class="step">
+            <div class="n">LAYER 4</div>
+            <h4>ML fraud scoring</h4>
+            <p>Trained model assigns a confidence score; low-score entries are quarantined for review.</p>
+          </div>
+        </div>
+        <a href="/login" class="btn-primary" style="margin-top:20px">Access Platform</a>
+      </div>
+
+      <!-- Gate automation -->
+      <div class="service-section" id="gate">
+        <div class="lead-row">
+          <div class="big-icon" style="background:var(--gold-light);color:var(--gold)">G</div>
+          <div>
+            <h2 style="margin:0 0 6px;color:var(--pk-green)">Gate Automation</h2>
+            <p style="color:var(--slate-700);font-size:15px;margin:0">AI-powered capture at every mandi gate — no manual entry, no missing records, no fake transactions.</p>
+          </div>
+        </div>
+        <div class="step-grid">
+          <div class="step">
+            <div class="n">STATION 1</div>
+            <h4>ANPR camera</h4>
+            <p>Truck number plate read by camera, cross-checked against the registered vehicles database.</p>
+          </div>
+          <div class="step">
+            <div class="n">STATION 2</div>
+            <h4>CNIC kiosk</h4>
+            <p>Driver presents CNIC; NADRA-style verification confirms identity and links to plate.</p>
+          </div>
+          <div class="step">
+            <div class="n">STATION 3</div>
+            <h4>Commodity AI</h4>
+            <p>Overhead camera classifies the produce in the truck bed and compares with declared commodity.</p>
+          </div>
+          <div class="step">
+            <div class="n">STATION 4</div>
+            <h4>Weighbridge</h4>
+            <p>Load cells capture gross-in and tare-out weights automatically; net is computed and pushed to the records pipeline.</p>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--slate-500);margin-top:14px">Every completed flow generates a fully verified arrival record in the Unified Data Bus — feeding directly into commodity dashboards, revenue calculations, and analytics.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <div id="site-footer-slot"></div>
+  <script src="/translations.js"></script>
+  <script src="/public.js"></script>
+  <script>SitePublic.render('services');</script>
+</body>
+</html>

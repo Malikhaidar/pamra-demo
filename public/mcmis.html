@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PAMRA · MCMIS</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+    .market-finance-row { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--slate-100); font-size: 13px; align-items: center; }
+    .market-finance-row .name { font-weight: 600; }
+    .market-finance-row .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .stars { color: var(--gold-500); font-size: 12px; }
+    .attendance-cell { font-weight: 600; color: var(--green-700); }
+    .attendance-cell.low { color: var(--red); }
+    .issue-row { padding: 10px 12px; border-bottom: 1px solid var(--slate-100); display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 13px; }
+    .issue-row .meta { font-size: 11px; color: var(--slate-500); }
+    select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--slate-200); font-size: 13px; background: white; }
+  </style>
+</head>
+<body>
+  <div id="pamra-header-slot"></div>
+  <main class="page">
+    <h1>MCMIS — Market Committee Management</h1>
+    <p class="subtitle">Staff attendance, committee finances, infrastructure, and revenue collection across all PAMRA-registered markets.</p>
+
+    <div class="kpi-grid" id="kpis"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h2 data-help="Per-market financial breakdown. Collection % shows how well that market is collecting its dues; infra rating reflects facility condition out of 5.">Market finances (this month)</h2><span class="hint">Rs · monthly</span></div>
+        <div id="finances"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2 data-help="Every employee across PAMRA markets with their attendance status. Sub-85% 30-day attendance shown in red — triggers HR review.">Staff roster</h2>
+          <select id="staff-market-filter" data-help="Filter the staff list to a single market — useful for committee secretaries managing one location."><option value="">All markets</option></select>
+        </div>
+        <div style="max-height: 480px; overflow-y: auto;" id="staff-list"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-header"><h2 data-help="Live tracker of facility problems. High-severity issues route automatically to PAMRA HQ within 1 hour. Resolved items disappear from this view.">Open infrastructure issues</h2><span class="hint" id="issue-count"></span></div>
+      <div id="issues"></div>
+    </div>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    (async () => {
+      const me = await PAMRA.requireAuth();
+      if (!me) return;
+      PAMRA.renderHeader('mcmis');
+
+      const [summary, finances, staff, issues, markets] = await Promise.all([
+        PAMRA.api('/api/mcmis/summary'),
+        PAMRA.api('/api/mcmis/finances'),
+        PAMRA.api('/api/mcmis/staff'),
+        PAMRA.api('/api/mcmis/infra-issues'),
+        PAMRA.api('/api/markets')
+      ]);
+
+      // KPIs
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi" data-help="Total number of PAMRA-regulated agricultural markets active in Punjab."><div class="label">Markets</div><div class="value">${summary.markets}</div><div class="sub">PAMRA-registered</div></div>
+        <div class="kpi" data-help="All staff across all markets, with how many checked in today via biometric punch-in."><div class="label">Total staff</div><div class="value">${summary.total_staff}</div><div class="sub">${summary.present_today} present today</div></div>
+        <div class="kpi gold" data-help="Sum of monthly fees collected across all markets. Compare against pending dues to gauge collection efficiency."><div class="label">Revenue (monthly)</div><div class="value">${PAMRA.formatPkr(summary.total_revenue)}</div><div class="sub">across all markets</div></div>
+        <div class="kpi amber" data-help="Money owed to PAMRA but not yet collected. High value = collection process needs attention."><div class="label">Pending dues</div><div class="value">${PAMRA.formatPkr(summary.total_pending)}</div><div class="sub">uncollected fees</div></div>
+        <div class="kpi red" data-help="Open infrastructure issues across all markets — broken weighbridges, faulty CCTV, drainage problems, etc."><div class="label">Open issues</div><div class="value">${summary.open_issues}</div><div class="sub">infrastructure</div></div>
+      `;
+
+      // Finances list
+      document.getElementById('finances').innerHTML = `
+        <div class="market-finance-row" style="background:var(--slate-50);font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--slate-500);font-weight:600">
+          <div>Market</div><div>Revenue</div><div>Expenses</div><div>Collection %</div><div>Infra</div>
+        </div>
+        ${finances.map(f => `
+          <div class="market-finance-row">
+            <div class="name">${f.market_name}</div>
+            <div class="num">${PAMRA.formatPkr(f.revenue_monthly_pkr)}</div>
+            <div class="num" style="color:var(--slate-500)">${PAMRA.formatPkr(f.expenses_monthly_pkr)}</div>
+            <div class="num"><span class="badge ${f.fee_collection_rate_pct > 90 ? 'green' : f.fee_collection_rate_pct > 80 ? 'amber' : 'red'}">${f.fee_collection_rate_pct}%</span></div>
+            <div class="stars">${'★'.repeat(Math.round(f.infrastructure_score))}${'☆'.repeat(5 - Math.round(f.infrastructure_score))}</div>
+          </div>
+        `).join('')}
+      `;
+
+      // Market filter
+      const filter = document.getElementById('staff-market-filter');
+      markets.forEach(m => filter.insertAdjacentHTML('beforeend', `<option value="${m.id}">${m.name}</option>`));
+
+      function renderStaff(list) {
+        document.getElementById('staff-list').innerHTML = `
+          <table class="dt">
+            <thead><tr><th>Name</th><th>Position</th><th>Market</th><th>Present</th><th>30d %</th></tr></thead>
+            <tbody>
+              ${list.slice(0, 60).map(s => `
+                <tr>
+                  <td><strong>${s.name}</strong><br><span style="color:var(--slate-500);font-size:11px">${s.cnic}</span></td>
+                  <td>${s.position}</td>
+                  <td>${s.market_name}</td>
+                  <td>${s.present_today ? `<span class="badge green">✓ ${s.punch_in}</span>` : '<span class="badge red">absent</span>'}</td>
+                  <td class="attendance-cell ${s.attendance_30d_pct < 85 ? 'low' : ''}">${s.attendance_30d_pct}%</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+      renderStaff(staff);
+      filter.addEventListener('change', async () => {
+        const list = filter.value ? await PAMRA.api('/api/mcmis/staff?market=' + filter.value) : staff;
+        renderStaff(list);
+      });
+
+      // Issues
+      const openIssues = issues.filter(i => i.status !== 'resolved');
+      document.getElementById('issue-count').textContent = `${openIssues.length} open · ${issues.length - openIssues.length} resolved`;
+      document.getElementById('issues').innerHTML = openIssues.length === 0
+        ? '<div style="padding:20px;text-align:center;color:var(--slate-400)">No open issues. All markets operational.</div>'
+        : openIssues.map(i => `
+          <div class="issue-row">
+            <div>
+              <strong>${i.type}</strong>
+              <div class="meta">${i.market_name} · reported ${i.reported_at} · ID ${i.id}</div>
+            </div>
+            <div>
+              <span class="badge ${i.severity === 'high' ? 'red' : i.severity === 'medium' ? 'amber' : 'slate'}">${i.severity}</span>
+              <span class="badge ${i.status === 'open' ? 'red' : 'amber'}" style="margin-left:4px">${i.status.replace('_', ' ')}</span>
+            </div>
+          </div>
+        `).join('');
+    })();
+  </script>
+</body>
+</html>
